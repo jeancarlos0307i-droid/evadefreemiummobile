@@ -1,124 +1,136 @@
--- Bhop Script para EVADE (Roblox) - MOBILE VERSION (CORRIGIDO)
+local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
-local Players = game:GetService("Players")
 
 local player = Players.LocalPlayer
+local PlayerGui = player:WaitForChild("PlayerGui")
+
 local character = player.Character or player.CharacterAdded:Wait()
 local humanoid = character:WaitForChild("Humanoid")
-local rootPart = character:WaitForChild("HumanoidRootPart")
+local humanoidRootPart = character:WaitForChild("HumanoidRootPart")
 
-local bhopEnabled = false
-local modifyBounceEnabled = false
-local touchHeld = false
-local lastJumpTime = 0
-local jumpCooldown = 0.08
-local bounceMultiplier = 1
-local lastRampBoost = 0
-local rampBoostCooldown = 0.5
+-- Variáveis
+local autoJumpEnabled = false
+local mobileAutoJumpEnabled = false
+local switchLagEnabled = false
+local mobileButtonEnabled = false
+local autoCrouchEnabled = false
+local autoCrouchButtonEnabled = false
 
--- Criar UI
-local screenGui = Instance.new("ScreenGui")
-screenGui.Name = "EvadeBhopUI"
-screenGui.ResetOnSpawn = false
-screenGui.Parent = player:WaitForChild("PlayerGui")
+local switchLagKey = Enum.KeyCode.X
+local autoCrouchKey = Enum.KeyCode.C
 
--- Frame principal
-local frame = Instance.new("Frame")
-frame.Name = "MainFrame"
-frame.Size = UDim2.new(0, 320, 0, 450)
-frame.Position = UDim2.new(0.5, -160, 0.5, -225)
-frame.BackgroundColor3 = Color3.fromRGB(25, 25, 35)
-frame.BackgroundTransparency = 0.15
-frame.BorderSizePixel = 0
-frame.Parent = screenGui
+local autoCrouchActive = false
+local isMinimized = false
 
-local corner = Instance.new("UICorner")
-corner.CornerRadius = UDim.new(0, 10)
-corner.Parent = frame
+player.CharacterAdded:Connect(function(newChar)
+	character = newChar
+	humanoid = newChar:WaitForChild("Humanoid")
+	humanoidRootPart = newChar:WaitForChild("HumanoidRootPart")
+	autoCrouchActive = false
+end)
 
-local stroke = Instance.new("UIStroke")
-stroke.Color = Color3.fromRGB(60, 60, 80)
-stroke.Thickness = 1
-stroke.Parent = frame
+-------------------------------------------------
+-- UI
+-------------------------------------------------
 
--- ===== BARRA DE TITULO =====
-local titleBar = Instance.new("Frame")
-titleBar.Name = "TitleBar"
-titleBar.Size = UDim2.new(1, 0, 0, 45)
-titleBar.Position = UDim2.new(0, 0, 0, 0)
-titleBar.BackgroundColor3 = Color3.fromRGB(20, 20, 28)
-titleBar.BorderSizePixel = 0
-titleBar.Parent = frame
+local function createUI()
 
-local titleBarCorner = Instance.new("UICorner")
-titleBarCorner.CornerRadius = UDim.new(0, 10)
-titleBarCorner.Parent = titleBar
+	if PlayerGui:FindFirstChild("EvadeScriptUI") then
+		PlayerGui.EvadeScriptUI:Destroy()
+	end
 
--- Título
-local title = Instance.new("TextLabel")
-title.Size = UDim2.new(1, -80, 1, 0)
-title.Position = UDim2.new(0, 15, 0, 0)
-title.BackgroundTransparency = 1
-title.TextColor3 = Color3.fromRGB(220, 220, 255)
-title.TextSize = 16
-title.Font = Enum.Font.GothamBold
-title.Text = "⚡ EVADE BHOP"
-title.TextXAlignment = Enum.TextXAlignment.Left
-title.TextYAlignment = Enum.TextYAlignment.Center
-title.Parent = titleBar
+	local screenGui = Instance.new("ScreenGui")
+	screenGui.Name = "EvadeScriptUI"
+	screenGui.ResetOnSpawn = false
+	screenGui.IgnoreGuiInset = true
+	screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	screenGui.Parent = PlayerGui
 
--- Botão Minimizar
-local minBtn = Instance.new("TextButton")
-minBtn.Size = UDim2.new(0, 32, 0, 32)
-minBtn.Position = UDim2.new(1, -75, 0.5, -16)
-minBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 70)
-minBtn.TextColor3 = Color3.fromRGB(200, 200, 220)
-minBtn.TextSize = 16
-minBtn.Font = Enum.Font.GothamBold
-minBtn.Text = "−"
-minBtn.BorderSizePixel = 0
-minBtn.Parent = titleBar
+	local mainFrame = Instance.new("Frame")
+	mainFrame.Name = "MainFrame"
+	mainFrame.AnchorPoint = Vector2.new(.5,.5)
+	mainFrame.Position = UDim2.new(.5,0,.5,0)
 
-local minCorner = Instance.new("UICorner")
-minCorner.CornerRadius = UDim.new(0, 5)
-minCorner.Parent = minBtn
+	if UserInputService.TouchEnabled then
+		mainFrame.Size = UDim2.new(.9,0,.8,0)
+	else
+		mainFrame.Size = UDim2.new(0,350,0,500)
+	end
 
--- Botão Fechar
-local closeBtn = Instance.new("TextButton")
-closeBtn.Size = UDim2.new(0, 32, 0, 32)
-closeBtn.Position = UDim2.new(1, -40, 0.5, -16)
-closeBtn.BackgroundColor3 = Color3.fromRGB(70, 40, 40)
-closeBtn.TextColor3 = Color3.fromRGB(220, 220, 220)
-closeBtn.TextSize = 16
-closeBtn.Font = Enum.Font.GothamBold
-closeBtn.Text = "✕"
-closeBtn.BorderSizePixel = 0
-closeBtn.Parent = titleBar
+	mainFrame.BackgroundColor3 = Color3.fromRGB(30,30,30)
+	mainFrame.BorderSizePixel = 0
+	mainFrame.Parent = screenGui
 
-local closeCorner = Instance.new("UICorner")
-closeCorner.CornerRadius = UDim.new(0, 5)
-closeCorner.Parent = closeBtn
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0,10)
+	corner.Parent = mainFrame
 
--- Container de conteúdo
-local content = Instance.new("Frame")
-content.Name = "Content"
-content.Size = UDim2.new(1, 0, 1, -45)
-content.Position = UDim2.new(0, 0, 0, 45)
-content.BackgroundTransparency = 1
-content.ClipsDescendants = true
-content.Parent = frame
+	local titleBar = Instance.new("Frame")
+	titleBar.Size = UDim2.new(1,0,0,40)
+	titleBar.BackgroundColor3 = Color3.fromRGB(20,20,20)
+	titleBar.BorderSizePixel = 0
+	titleBar.Parent = mainFrame
 
--- ScrollingFrame
-local scrolling = Instance.new("ScrollingFrame")
-scrolling.Size = UDim2.new(1, 0, 1, 0)
-scrolling.Position = UDim2.new(0, 0, 0, 0)
-scrolling.CanvasSize = UDim2.new(1, 0, 0, 500)
-scrolling.BackgroundTransparency = 1
-scrolling.BorderSizePixel = 0
-scrolling.ScrollBarThickness = 0
-scrolling.Parent = content
+	local titleCorner = Instance.new("UICorner")
+	titleCorner.CornerRadius = UDim.new(0,10)
+	titleCorner.Parent = titleBar
 
+	local title = Instance.new("TextLabel")
+	title.BackgroundTransparency = 1
+	title.Size = UDim2.new(1,-80,1,0)
+	title.Position = UDim2.new(0,10,0,0)
+	title.Font = Enum.Font.GothamBold
+	title.Text = "Evade Script - by Carlin"
+	title.TextColor3 = Color3.new(1,1,1)
+	title.TextSize = 15
+	title.TextXAlignment = Enum.TextXAlignment.Left
+	title.Parent = titleBar
+
+	local minimizeBtn = Instance.new("TextButton")
+	minimizeBtn.Size = UDim2.new(0,30,0,30)
+	minimizeBtn.Position = UDim2.new(1,-70,0,5)
+	minimizeBtn.Text = "_"
+	minimizeBtn.Font = Enum.Font.GothamBold
+	minimizeBtn.TextSize = 15
+	minimizeBtn.BackgroundColor3 = Color3.fromRGB(255,200,0)
+	minimizeBtn.TextColor3 = Color3.new(0,0,0)
+	minimizeBtn.Parent = titleBar
+
+	Instance.new("UICorner",minimizeBtn).CornerRadius = UDim.new(0,5)
+
+	local closeBtn = Instance.new("TextButton")
+	closeBtn.Size = UDim2.new(0,30,0,30)
+	closeBtn.Position = UDim2.new(1,-35,0,5)
+	closeBtn.Text = "X"
+	closeBtn.Font = Enum.Font.GothamBold
+	closeBtn.TextSize = 15
+	closeBtn.BackgroundColor3 = Color3.fromRGB(255,80,80)
+	closeBtn.TextColor3 = Color3.new(1,1,1)
+	closeBtn.Parent = titleBar
+
+	Instance.new("UICorner",closeBtn).CornerRadius = UDim.new(0,5)
+
+	local scrollFrame = Instance.new("ScrollingFrame")
+	scrollFrame.Size = UDim2.new(1,0,1,-40)
+	scrollFrame.Position = UDim2.new(0,0,0,40)
+	scrollFrame.CanvasSize = UDim2.new(0,0,0,600)
+	scrollFrame.ScrollBarThickness = 5
+	scrollFrame.BackgroundTransparency = 1
+	scrollFrame.BorderSizePixel = 0
+	scrollFrame.Parent = mainFrame
+
+	local layout = Instance.new("UIListLayout")
+	layout.Padding = UDim.new(0,10)
+	layout.Parent = scrollFrame
+
+	local padding = Instance.new("UIPadding")
+	padding.PaddingLeft = UDim.new(0,10)
+	padding.PaddingRight = UDim.new(0,10)
+	padding.PaddingTop = UDim.new(0,10)
+	padding.PaddingBottom = UDim.new(0,10)
+	padding.Parent = scrollFrame
+    
 -- ===== OPÇÃO BHOP =====
 local bhopFrame = Instance.new("Frame")
 bhopFrame.Size = UDim2.new(1, -20, 0, 90)
